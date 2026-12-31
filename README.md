@@ -2,9 +2,12 @@
 
 **One line of code that helps musicians ask each other to play.** It's free, for any music organization with a member directory.
 
-A bare "want to play sometime?" from a stranger is hard to answer. This turns the message box your directory already has into five short questions: what you play, the piece, when and where, a link to your playing, and an optional note. The player who is asked gets everything they need to say yes.
+A bare "want to play sometime?" from a stranger is hard to answer. This adds a choice above the message box your directory already has:
 
-![The message box before, the five questions after, and the email the player gets](screenshot.png)
+- **Ask to play:** five short questions take the place of the box: what you play, the piece, when and where, a link to your playing, and an optional note. The player who is asked gets everything they need to say yes.
+- **Write a message:** your usual message box, for a hello or anything else. It needs no link, and the message goes out just as it was typed.
+
+![The message box before, the choice and the five questions after, the email the player gets, and the usual box when a member chooses to write a message](screenshot.png)
 
 Your own form still sends the message. Everything happens on the member's screen, so nothing is sent anywhere else.
 
@@ -20,15 +23,17 @@ Made by [Rhapsodate](https://rhapsodate.com/?utm_source=github&utm_campaign=ask-
    ```
 
 3. Change `#message` to match your own message box (any CSS selector works).
-4. Send yourself a request to check it.
+4. Send yourself a request and an ordinary message to check them.
 
-Your form stays as it is. The questions borrow its style. If the file can't load, members see your usual message box, and deleting the line brings it back.
+Your form stays as it is. "Ask to play" shows first, members can switch at any time, and what they typed is kept. The questions borrow your form's style. If the file can't load, members see your usual message box, and deleting the line brings it back.
 
 ## What it needs
 
 An ordinary web form with a text box for the message and a Send button. It works with or without WordPress. It doesn't work with rich text editors, or with buttons that send a message without submitting a form.
 
 ## What the player gets
+
+From "Ask to play":
 
 ```
 Would you like to play with me?
@@ -44,7 +49,9 @@ We have a violinist and a pianist.
 Sent with Rhapsodate. Meeting someone new? Choose a public place, such as a practice room.
 ```
 
-Links must go to YouTube, Instagram, TikTok, Facebook, Rednote or Bilibili. The checks run in the browser, so keep your own protection against spam. It's made for adults: don't use it in a directory that lists anyone under 18.
+An ordinary message arrives as it always has, with nothing added.
+
+In "Ask to play", links must go to YouTube, Instagram, TikTok, Facebook, Rednote or Bilibili. The checks run in the browser, so keep your own protection against spam. It's made for adults: don't use it in a directory that lists anyone under 18.
 
 ## Help and changes
 

@@ -4,9 +4,10 @@
  *
  *   <script async src="/ask-to-play.js" data-message="#message"></script>
  *
- * data-message says where your message box is. The empty box becomes five questions. On Send, the answers are checked
- * and written into that same box, and your own form sends the message as it always does. It all happens on the member's
- * screen: nothing is sent anywhere else. If this file doesn't load, your usual box stays.
+ * data-message says where your message box is. Members choose "Ask to play", which puts five questions in place of the
+ * box, or "Write a message", which is your own box as it was. On Send, the answers are checked and written into that
+ * same box, and your own form sends the message as it always does. An ordinary message goes out just as it was typed.
+ * It all happens on the member's screen: nothing is sent anywhere else. If this file doesn't load, your usual box stays.
  */
 (() => {
   const SITES = 'YouTube, Instagram, TikTok, Facebook, Rednote or Bilibili';
@@ -61,11 +62,32 @@
     // Our questions borrow the look of the form they're in.
     const label = box.labels?.[0];
     const like = [...form.elements].find((el) => /^(text|email)$/.test(el.type));
-    const alone = box.parentElement !== form && box.parentElement.querySelectorAll('input:not([type=hidden]), select, textarea, button').length === 1;
-    const row = alone ? box.parentElement : null;
+    const holder = box.closest('label') ?? box.parentElement; // never inside a label, which would take clicks meant for ours
+    const alone = holder !== form && holder.querySelectorAll('input:not([type=hidden]), select, textarea, button').length === 1;
+    const row = alone ? holder : null;
     const make = (tag, props) => Object.assign(document.createElement(tag), props);
-    const fields = {};
     const all = make('div', {});
+    const choice = make('div', {});
+    choice.setAttribute('role', 'radiogroup');
+    choice.setAttribute('aria-label', 'What would you like to send?');
+    choice.style.cssText = 'display:flex;flex-wrap:wrap;gap:0 1.5em;margin:0 0 .75em';
+    const pale = (getComputedStyle(form).color.match(/\d+/g) ?? []).slice(0, 3).reduce((sum, n) => sum + +n, 0) > 382; // light text, so a dark page
+    const option = (value, words) => {
+      const radio = make('input', { type: 'radio', name: 'ask-to-play', value });
+      radio.setAttribute('form', 'ask-to-play-none'); // belongs to no form, so the site's form doesn't send it
+      radio.style.cssText = 'appearance:auto;position:static;opacity:1;flex:none;width:1.15em;height:1.15em;min-height:0;margin:0;accent-color:currentColor';
+      if (pale) radio.style.colorScheme = 'dark';
+      const tag = make('label', {});
+      tag.style.cssText = 'display:inline-flex;align-items:center;gap:.5em;width:auto;min-height:44px;margin:0;cursor:pointer';
+      tag.append(radio, words);
+      choice.append(tag);
+      return radio;
+    };
+    const asking = option('ask', 'Ask to play');
+    const writing = option('write', 'Write a message');
+
+    const fields = {};
+    const questions = make('div', {});
     for (const q of QUESTIONS) {
       const id = `ask-to-play-${q.key}`;
       const field = make(q.key === 'note' ? 'textarea' : 'input', { id, maxLength: q.max, placeholder: q.hint, className: (q.key === 'note' ? box : like ?? box).className });
@@ -79,23 +101,46 @@
       }
       // No name, so the site's form doesn't send it twice.
       fields[q.key] = field;
-      all.append(div);
+      questions.append(div);
     }
     const about = make('small', { textContent: 'Your answers are sent as one message.' });
     const problem = make('p', { hidden: true });
     problem.setAttribute('role', 'alert');
     problem.style.cssText = 'color:#b3261e;font-weight:600';
-    all.append(about, problem);
+    questions.append(about, problem);
+    all.append(choice, questions);
 
-    const hide = row ? [row] : [label, box].filter(Boolean);
-    hide[0].before(all);
-    for (const el of hide) el.style.display = 'none';
-    box.required = false; // a hidden box that must be filled in would stop the form without saying why
+    const usual = row ? [row] : [label, box].filter(Boolean);
+    usual[0].before(all);
+    const tell = () => { for (const type of ['input', 'change']) box.dispatchEvent(new Event(type, { bubbles: true })); };
+    let before = null; // how the site had its box, while the questions stand in for it
+    let sent = null; // the message we last wrote into the box, and what the member had typed there
+    const show = () => {
+      if (asking.checked && !before) {
+        before = { required: box.required, readOnly: box.readOnly, display: usual.map((el) => [el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]) };
+        for (const el of usual) el.style.setProperty('display', 'none', 'important');
+        // A hidden box that must be filled in, or is too short, would stop the form without saying why.
+        box.required = false;
+        box.readOnly = true;
+      } else if (writing.checked && before) {
+        usual.forEach((el, i) => el.style.setProperty('display', ...before.display[i]));
+        box.required = before.required;
+        box.readOnly = before.readOnly;
+        before = null;
+        if (sent && box.value === sent.message) { box.value = sent.typed; tell(); }
+        sent = null;
+      }
+      questions.style.display = asking.checked ? '' : 'none';
+    };
+    // Text that's already in the box stays in view.
+    (box.value.trim() ? writing : asking).checked = true;
+    show();
+    choice.addEventListener('change', show);
 
-    all.addEventListener('input', (e) => { problem.hidden = true; e.target.removeAttribute('aria-invalid'); });
+    questions.addEventListener('input', (e) => { problem.hidden = true; e.target.removeAttribute('aria-invalid'); });
     // Before the site's own code hears about it.
     window.addEventListener('submit', (e) => {
-      if (e.target !== form || !all.isConnected) return;
+      if (e.target !== form || !all.isConnected || !asking.checked) return;
       const r = check(Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.value])));
       if (r.error) {
         e.preventDefault();
@@ -107,8 +152,10 @@
         problem.scrollIntoView({ block: 'nearest' });
         return;
       }
+      const typed = sent && box.value === sent.message ? sent.typed : box.value;
       box.value = write(r.ask);
-      for (const type of ['input', 'change']) box.dispatchEvent(new Event(type, { bubbles: true }));
+      sent = { message: box.value, typed };
+      tell();
     }, true);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
